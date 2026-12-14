@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PCEK</string>
+    <string name="ime_name">PCEK（全屏）</string>
+    <string name="ime_subtype">全屏硬件键盘</string>
+</resources>

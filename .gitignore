@@ -1,0 +1,53 @@
+# Local builds and release artifacts
+/build/
+/dist/
+/release*/
+/Release*/
+*.apk
+*.idsig
+*.aab
+*.dex
+*.class
+*.exe
+*.dll
+*.pdb
+*.zip
+*.7z
+*.rar
+/platform-tools/
+/keystore/
+
+# Machine settings, signing material and runtime state
+.env
+.env.*
+local.properties
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.ini
+*.log
+*.dmp
+*.bak
+*.tmp
+*.user
+*.suo
+
+# Editor state
+.idea/
+.vs/
+.vscode/
+.gradle/
+__pycache__/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local artwork, checks and captures
+/docs/screens/
+/docs/icon/
+/tools/preview/
+/tools/ui-checks/
+*.tmp.md
