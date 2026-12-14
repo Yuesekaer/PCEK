@@ -7,6 +7,7 @@
 <p align="center"><strong>把 Android 手机变成 Windows 电脑的应急键盘。</strong></p>
 <p align="center">
   <a href="#下载">下载</a> ·
+  <a href="#界面演示">界面演示</a> ·
   <a href="#连接方法">连接方法</a> ·
   <a href="#键盘怎么用">键盘怎么用</a>
 </p>
@@ -43,6 +44,31 @@ PCEK 堂堂登场！
 | --- | --- |
 | `PCEK-2.0.2.apk` | 在 Android 手机上安装。只用蓝牙时下载这个文件即可。 |
 | `PCEK-2.0.2-Windows.zip` | 局域网或 USB 连接使用。已包含 ADB，完整解压后运行 `PCEK.exe`。 |
+
+## 界面演示
+
+**87 键 · 白日模式**　方向键、导航键和 F1–F12 都能直接点按。
+
+<p align="center">
+  <a href="./assets/screenshots/keyboard-87.png"><img src="./assets/screenshots/keyboard-87.png" width="100%" alt="白日模式下的 87 键横屏键盘，右侧为导航键和独立方向键"></a>
+</p>
+
+**61 键 · 黑夜模式**　按键更宽，按住 <kbd>Fn</kbd> 就能用键帽右上角标黄的功能。
+
+<p align="center">
+  <a href="./assets/screenshots/keyboard-61.png"><img src="./assets/screenshots/keyboard-61.png" width="100%" alt="黑夜模式下的 61 键横屏键盘，黄色标记为 Fn 层功能"></a>
+</p>
+
+\*演示中键盘顶部的那个黄的像一圈typec的在连接成功后会变成绿色哦~
+
+**Android 首页与 Windows 接收器**
+
+<p align="center">
+  <a href="./assets/screenshots/android-home.png"><img src="./assets/screenshots/android-home.png" width="32%" alt="Android 首页的蓝牙 HID、ADB 转发、局域网和全屏输入法四个选项"></a>
+  <a href="./assets/screenshots/windows-receiver.png"><img src="./assets/screenshots/windows-receiver.png" width="64%" alt="Windows 接收器在局域网模式下显示电脑地址、端口和配对令牌"></a>
+</p>
+
+图中的地址和令牌仅作示例。连接时请以自己电脑上显示的内容为准。
 
 ## 连接方法
 
