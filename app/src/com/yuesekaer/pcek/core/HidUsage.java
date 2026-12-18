@@ -1,4 +1,4 @@
-package com.pckey.emergency.core;
+package com.yuesekaer.pcek.core;
 
 /** USB HID keyboard usage IDs (HID Usage Tables, Keyboard/Keypad page 0x07). */
 public final class HidUsage {

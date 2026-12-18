@@ -18,7 +18,7 @@ foreach ($path in $platform, $manual, "$tools\aapt2.exe", "$tools\d8.bat", "$too
 }
 
 # Use the same version as the UI and transport handshakes.
-$protocol = Get-Content "$app\src\com\pckey\emergency\core\Protocol.java" -Raw
+$protocol = Get-Content "$app\src\com\yuesekaer\pcek\core\Protocol.java" -Raw
 $name = [regex]::Match($protocol, 'public static final String APP_VERSION\s*=\s*"(\d+\.\d+\.\d+)";').Groups[1].Value
 $code = [regex]::Match($protocol, 'public static final int APP_VERSION_CODE\s*=\s*(\d+);').Groups[1].Value
 if (!$name -or !$code) { throw 'Invalid app version in Protocol.java' }

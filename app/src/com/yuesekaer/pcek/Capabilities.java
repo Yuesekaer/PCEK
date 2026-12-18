@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothHidDevice;

@@ -1,4 +1,4 @@
-package com.pckey.emergency.view;
+package com.yuesekaer.pcek.view;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
@@ -8,7 +8,7 @@ import android.graphics.RectF;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
-import com.pckey.emergency.Ui;
+import com.yuesekaer.pcek.Ui;
 
 /** A compact 48x28dp switch that belongs to this app's palette, not the ROM theme. */
 public final class ToggleView extends View {

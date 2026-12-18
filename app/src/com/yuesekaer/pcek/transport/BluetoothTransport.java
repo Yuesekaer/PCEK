@@ -1,4 +1,4 @@
-package com.pckey.emergency.transport;
+package com.yuesekaer.pcek.transport;
 
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
@@ -10,7 +10,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import com.pckey.emergency.AppPrefs;
+import com.yuesekaer.pcek.AppPrefs;
 
 import java.util.List;
 import java.util.Set;
@@ -37,6 +37,8 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
             (byte) 0xC0
     };
 
+    // Only one HID application can be active. Registration and teardown run on the main thread.
+    private static BluetoothTransport active;
     private final Context ctx;
     private final AppPrefs prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -72,6 +74,12 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
 
     @Override
     public void connect(Callback callback) {
+        if (prefs.btDisabled()) {
+            callback.onStatus(false, "蓝牙键盘已停用");
+            return;
+        }
+        if (active != null && active != this) active.disconnect();
+        active = this;
         this.cb = callback;
         this.closed = false;
         this.autoConnectTried = false;
@@ -92,7 +100,6 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
             status(false, "蓝牙未开启，请先打开蓝牙");
             return;
         }
-        applyAdapterName(ctx);
         try {
             if (!adapter.getProfileProxy(ctx, this, BluetoothProfile.HID_DEVICE)) {
                 status(false, "系统拒绝连接 HID Device Profile");
@@ -111,6 +118,7 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
             return;
         }
         if (!(proxy instanceof BluetoothHidDevice)) {
+            safeCloseProxy(proxy);
             status(false, "本机系统未实现 Bluetooth HID Device");
             return;
         }
@@ -129,6 +137,8 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
 
     @Override
     public void onServiceDisconnected(int profile) {
+        if (closed) return;
+        main.removeCallbacksAndMessages(null);
         hid = null;
         registered = false;
         host = null;
@@ -138,9 +148,12 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
     private final BluetoothHidDevice.Callback deviceCallback = new BluetoothHidDevice.Callback() {
         @Override
         public void onAppStatusChanged(BluetoothDevice pluggedDevice, boolean isRegistered) {
+            if (closed || hid == null) return;
             try {
                 registered = isRegistered;
                 if (!isRegistered) {
+                    main.removeCallbacksAndMessages(null);
+                    host = null;
                     status(false, "HID 应用已注销");
                     return;
                 }
@@ -197,6 +210,7 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
 
         @Override
         public void onConnectionStateChanged(BluetoothDevice device, int state) {
+            if (closed || hid == null) return;
             try {
                 if (state == BluetoothProfile.STATE_CONNECTED) {
                     host = device;
@@ -265,13 +279,17 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
             if (saved == null || saved.isEmpty()) return;
             BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
             BluetoothAdapter a = bm == null ? null : bm.getAdapter();
-            if (a != null && a.isEnabled()) a.setName(saved);
-            p.setBtOriginalName("");
+            if (a == null || !a.isEnabled()) return;
+            String current = a.getName();
+            if (current == null) return;
+            // Preserve a name the user changed during the session.
+            if (!NAME.equals(current) || a.setName(saved)) p.setBtOriginalName("");
         } catch (Throwable ignored) {
         }
     }
 
     private void tryConnect(BluetoothDevice d) {
+        if (closed || !registered || hid == null) return;
         try {
             int state = hid.getConnectionState(d);
             if (state == BluetoothProfile.STATE_CONNECTED) {
@@ -346,11 +364,29 @@ public final class BluetoothTransport implements Transport, BluetoothProfile.Ser
         sendState(0, new int[0]);
     }
 
+    public static void stopKeyboard(Context context) {
+        AppPrefs prefs = AppPrefs.get(context);
+        prefs.setBtDisabled(true);
+        prefs.setBtPendingAddress("");
+        if (active != null) active.disconnect();
+        else restoreAdapterName(context);
+    }
+
     @Override
     public void disconnect() {
+        if (closed) return;
         closed = true;
+        if (active == this) active = null;
+        cb = null;
         main.removeCallbacksAndMessages(null);
         if (hid != null) {
+            if (host != null) {
+                sendReleaseAll();
+                try {
+                    hid.disconnect(host);
+                } catch (Exception ignored) {
+                }
+            }
             try {
                 hid.unregisterApp();
             } catch (Exception ignored) {

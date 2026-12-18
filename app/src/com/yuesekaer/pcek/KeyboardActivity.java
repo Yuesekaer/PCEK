@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.Manifest;
 import android.app.Activity;
@@ -22,13 +22,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.pckey.emergency.core.KeyEngine;
-import com.pckey.emergency.transport.AdbTransport;
-import com.pckey.emergency.transport.BluetoothTransport;
-import com.pckey.emergency.transport.NetworkTransport;
-import com.pckey.emergency.transport.Transport;
-import com.pckey.emergency.transport.UsbGadgetTransport;
-import com.pckey.emergency.view.KeyboardView;
+import com.yuesekaer.pcek.core.KeyEngine;
+import com.yuesekaer.pcek.transport.AdbTransport;
+import com.yuesekaer.pcek.transport.BluetoothTransport;
+import com.yuesekaer.pcek.transport.NetworkTransport;
+import com.yuesekaer.pcek.transport.Transport;
+import com.yuesekaer.pcek.transport.UsbGadgetTransport;
+import com.yuesekaer.pcek.view.KeyboardView;
 
 /** Full-screen landscape desktop keyboard with a channel transport behind it. */
 public final class KeyboardActivity extends Activity {
@@ -79,6 +79,10 @@ public final class KeyboardActivity extends Activity {
         prefs = AppPrefs.get(this);
         channel = getIntent().getStringExtra("channel");
         if (channel == null) channel = prefs.lastChannel();
+        if ("bt".equals(channel) && prefs.btDisabled()) {
+            finish();
+            return;
+        }
 
         // The manifest already declares sensorLandscape. Do not call
         // setRequestedOrientation() here: on some OEM ROMs an activity that is
@@ -123,6 +127,10 @@ public final class KeyboardActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if ("bt".equals(channel) && prefs.btDisabled()) {
+            finish();
+            return;
+        }
         try {
             hideSystemBars();
         } catch (Throwable ignored) {
@@ -244,6 +252,8 @@ public final class KeyboardActivity extends Activity {
         statusText.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(dp(150),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
+        // Reserve room for all actions on compact screens.
+        stLp.weight = 1;
         stLp.rightMargin = dp(8);
         bar.addView(statusText, stLp);
 
@@ -256,7 +266,11 @@ public final class KeyboardActivity extends Activity {
         bar.addView(tool("翻转", this::toggleFlip));
         bar.addView(tool("重连", this::reconnectTransport));
         bar.addView(tool("释放", this::releaseAll));
-        bar.addView(tool("退出", this::finish));
+        if ("bt".equals(channel)) {
+            bar.addView(tool("停用键盘", this::stopBluetoothKeyboard));
+        } else {
+            bar.addView(tool("退出", this::finish));
+        }
         return bar;
     }
 
@@ -390,7 +404,17 @@ public final class KeyboardActivity extends Activity {
         scheduleHide();
     }
 
+    private void stopBluetoothKeyboard() {
+        keyboard.cancelTouches();
+        engine.releaseAll();
+        BluetoothTransport.stopKeyboard(this);
+        transport = null;
+        Toast.makeText(this, "蓝牙键盘已停用，系统蓝牙保持不变", Toast.LENGTH_SHORT).show();
+        finish();
+    }
+
     private void requestPairing() {
+        if (prefs.btDisabled() || isFinishing()) return;
         if (Build.VERSION.SDK_INT >= 31
                 && checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -423,6 +447,7 @@ public final class KeyboardActivity extends Activity {
     }
 
     private void reconnectTransport() {
+        if (isFinishing()) return;
         if (transport != null) {
             try { transport.disconnect(); } catch (Throwable ignored) { }
             transport = null;

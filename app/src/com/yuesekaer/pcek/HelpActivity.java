@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.app.Activity;
 import android.os.Bundle;

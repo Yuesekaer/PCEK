@@ -1,4 +1,4 @@
-package com.pckey.emergency.core;
+package com.yuesekaer.pcek.core;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -22,8 +22,8 @@ public final class Protocol {
     private Protocol() {}
 
     // The APK builder and UI share these values with both transport handshakes.
-    public static final String APP_VERSION = "2.0.2";
-    public static final int APP_VERSION_CODE = 23;
+    public static final String APP_VERSION = "2.0.3";
+    public static final int APP_VERSION_CODE = 24;
     public static final int VERSION = 1;
     public static final int TYPE_HELLO = 1;
     public static final int TYPE_HELLO_ACK = 2;

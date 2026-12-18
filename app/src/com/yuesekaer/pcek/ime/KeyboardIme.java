@@ -1,4 +1,4 @@
-package com.pckey.emergency.ime;
+package com.yuesekaer.pcek.ime;
 
 import android.content.Intent;
 import android.inputmethodservice.InputMethodService;
@@ -17,12 +17,12 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.pckey.emergency.AppPrefs;
-import com.pckey.emergency.MainActivity;
-import com.pckey.emergency.Ui;
-import com.pckey.emergency.core.HidUsage;
-import com.pckey.emergency.core.KeyEngine;
-import com.pckey.emergency.view.KeyboardView;
+import com.yuesekaer.pcek.AppPrefs;
+import com.yuesekaer.pcek.MainActivity;
+import com.yuesekaer.pcek.Ui;
+import com.yuesekaer.pcek.core.HidUsage;
+import com.yuesekaer.pcek.core.KeyEngine;
+import com.yuesekaer.pcek.view.KeyboardView;
 
 /**
  * Full-screen IME fallback. Returns the same 87/61 keyboard view and sends text

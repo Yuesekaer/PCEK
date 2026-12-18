@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -15,7 +15,7 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import com.pckey.emergency.view.ToggleView;
+import com.yuesekaer.pcek.view.ToggleView;
 
 /** Settings page; every change is persisted immediately. */
 public final class SettingsActivity extends Activity {

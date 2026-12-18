@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.Manifest;
 import android.app.Activity;
@@ -31,8 +31,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.pckey.emergency.transport.Discovery;
-import com.pckey.emergency.view.ChannelGlyph;
+import com.yuesekaer.pcek.transport.BluetoothTransport;
+import com.yuesekaer.pcek.transport.Discovery;
+import com.yuesekaer.pcek.view.ChannelGlyph;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -46,9 +47,18 @@ public final class MainActivity extends Activity {
 
     private AppPrefs prefs;
     private String selected = "bt";
-    private boolean btSupported;
-    private boolean btProbeUncertain;
-    private String btDetail = "正在检测…";
+    private enum BtState {
+        NO_ADAPTER("本机没有蓝牙适配器"), PERMISSION("需要“附近设备”权限"),
+        OFF("蓝牙未开启"), STOPPED("蓝牙键盘已停用"), CHECKING("正在检测蓝牙 HID…"),
+        READY("蓝牙 HID 可用"), UNCONFIRMED("HID 支持情况待确认");
+
+        final String label;
+        BtState(String label) { this.label = label; }
+    }
+
+    private BtState btState = BtState.CHECKING;
+    private int btProbeGeneration;
+    private Runnable updateBtSheet;
 
     private ChannelCard cardBt, cardUsb, cardAdb, cardNet, cardIme;
     private TextView summaryTitle, summarySub, startBtn, seg87, seg61;
@@ -61,8 +71,7 @@ public final class MainActivity extends Activity {
     private final BroadcastReceiver btStateReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
-            probeBluetooth();
-            refresh();
+            if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(intent.getAction())) probeBluetooth();
         }
     };
 
@@ -117,19 +126,21 @@ public final class MainActivity extends Activity {
         if (!btStateReceiverRegistered) {
             IntentFilter filter = new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED);
             if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(btStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+                // Bluetooth broadcasts can originate from a privileged non-system UID.
+                // Read adapter state directly rather than trusting the broadcast extras.
+                registerReceiver(btStateReceiver, filter, Context.RECEIVER_EXPORTED);
             } else {
                 registerReceiver(btStateReceiver, filter);
             }
             btStateReceiverRegistered = true;
         }
         probeBluetooth();
-        refresh();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        ++btProbeGeneration;
         if (btStateReceiverRegistered) {
             try {
                 unregisterReceiver(btStateReceiver);
@@ -142,6 +153,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        updateBtSheet = null;
         if (discovery != null) discovery.stop();
     }
 
@@ -150,11 +162,11 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode == 7) {
             btPermissionRequestInFlight = false;
-            if (hasBtPermissions()) probeBluetooth();
-            else refresh();
+            probeBluetooth();
         } else if (requestCode == 8) {
-            if (hasAdvertisePermission()) {
-                com.pckey.emergency.transport.BluetoothTransport.applyAdapterName(this);
+            if (prefs.btDisabled()) return;
+            if (hasAdvertisePermission() && btBlocker() == null) {
+                BluetoothTransport.applyAdapterName(this);
                 requestDiscoverableNow();
             } else {
                 Toast.makeText(this, "未获得“附近设备”权限，无法开启可发现模式",
@@ -382,7 +394,8 @@ public final class MainActivity extends Activity {
         cardNet.setSelected("net".equals(selected));
         cardIme.setSelected("ime".equals(selected));
         updateSegments();
-        startBtn.setText("ime".equals(selected) ? "打开输入法设置" : "开始键盘输入");
+        startBtn.setText("ime".equals(selected) ? "打开输入法设置"
+                : "bt".equals(selected) && btBlocker() != null ? "蓝牙键盘设置" : "开始键盘输入");
         summaryTitle.setText(channelName(selected));
         summarySub.setText(channelHint(selected));
         if (summaryState != null) {
@@ -415,44 +428,54 @@ public final class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ status
 
+    private BtState btBlocker() {
+        BluetoothManager manager = getSystemService(BluetoothManager.class);
+        BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+        if (adapter == null) return BtState.NO_ADAPTER;
+        if (!hasBtPermissions()) return BtState.PERMISSION;
+        try {
+            if (!adapter.isEnabled()) return BtState.OFF;
+        } catch (SecurityException ignored) {
+            return BtState.PERMISSION;
+        }
+        return prefs.btDisabled() ? BtState.STOPPED : null;
+    }
+
     private void probeBluetooth() {
-        if (!hasBtPermissions()) {
-            btSupported = false;
-            btProbeUncertain = false;
-            btDetail = "需要“附近设备”权限 · 点击卡片授权";
-            refresh();
-            return;
+        int generation = ++btProbeGeneration;
+        BtState blocked = btBlocker();
+        if (blocked == BtState.STOPPED && !prefs.btOriginalName().isEmpty()) {
+            BluetoothTransport.restoreAdapterName(this);
         }
-        if (!Capabilities.bluetoothEnabled(this)) {
-            btSupported = false;
-            btProbeUncertain = false;
-            btDetail = "蓝牙未开启";
-            refresh();
-            return;
-        }
+        btState = blocked == null ? BtState.CHECKING : blocked;
+        refresh();
+        if (blocked != null) return;
         Capabilities.probeBluetoothHid(this, (ok, detail) -> runOnUiThread(() -> {
-            btSupported = ok;
-            btProbeUncertain = !ok && (detail.contains("未实现") || detail.contains("超时"));
-            btDetail = detail;
+            if (generation != btProbeGeneration || isFinishing() || isDestroyed()) return;
+            BtState current = btBlocker();
+            btState = current != null ? current : ok ? BtState.READY : BtState.UNCONFIRMED;
             refresh();
         }));
     }
 
+    private int btColor() {
+        if (btState == BtState.READY) return Ui.GREEN;
+        if (btState == BtState.STOPPED || btState == BtState.CHECKING) return Ui.MUTED;
+        return Ui.AMBER;
+    }
+
     private void refresh() {
         if (cardBt == null) return;
-        if (!hasBtPermissions()) {
-            cardBt.update("需要“附近设备”权限 · 点击授权", Ui.AMBER, false);
-        } else if (!Capabilities.bluetoothEnabled(this)) {
-            cardBt.update("蓝牙未开启 · 点击查看开启方法", Ui.AMBER, false);
-        } else if (btDetail == null) {
-            cardBt.update("正在检测 HID 能力…", Ui.MUTED, false);
-        } else if (btProbeUncertain) {
-            cardBt.update("开始键盘时注册 HID（待确认）", Ui.AMBER, true);
-        } else if (btSupported) {
-            cardBt.update("可用 · 点击配对/连接", Ui.GREEN, true);
-        } else {
-            cardBt.update(btDetail, Ui.RED, false);
+        String status = btState.label;
+        switch (btState) {
+            case OFF: status += " · 点击打开设置"; break;
+            case STOPPED: status += " · 点击启用"; break;
+            case PERMISSION: status += " · 点击设置"; break;
+            case READY: status = "可用 · 点击配对/连接"; break;
+            case UNCONFIRMED: status = "开始键盘时确认 HID 支持"; break;
         }
+        cardBt.update(status, btColor(), btState == BtState.READY);
+        if (updateBtSheet != null) updateBtSheet.run();
 
         Capabilities.Result usb = Capabilities.usbHidGadget();
         if (cardUsb != null) {
@@ -484,17 +507,8 @@ public final class MainActivity extends Activity {
     private void startSelected() {
         switch (selected) {
             case "bt":
-                if (!btSupported) {
-                    unavailable("蓝牙 HID 不可用", btDetail,
-                            "网络通道", () -> {
-                                select("net");
-                                showNetDialog();
-                            });
-                    return;
-                }
-                if (!hasBtPermissions()) {
-                    requestBtPermission();
-                    Toast.makeText(this, "请允许“附近设备”权限后重试", Toast.LENGTH_SHORT).show();
+                if (btBlocker() != null) {
+                    openChannel("bt");
                     return;
                 }
                 launchKeyboard("bt");
@@ -525,6 +539,10 @@ public final class MainActivity extends Activity {
     }
 
     private void launchKeyboard(String channel) {
+        if ("bt".equals(channel) && btBlocker() != null) {
+            showBtDialog();
+            return;
+        }
         Intent i = new Intent(this, KeyboardActivity.class);
         i.putExtra("channel", channel);
         try {
@@ -542,12 +560,7 @@ public final class MainActivity extends Activity {
     private void openChannel(String id) {
         switch (id) {
             case "bt":
-                if (!hasBtPermissions()) {
-                    requestBtPermission();
-                    Toast.makeText(this, "请允许“附近设备”权限后重试", Toast.LENGTH_SHORT).show();
-                } else {
-                    showBtDialog();
-                }
+                showBtDialog();
                 break;
             case "usb": showUsbDialog(); break;
             case "adb": showAdbDialog(); break;
@@ -557,53 +570,86 @@ public final class MainActivity extends Activity {
     }
 
     private void showBtDialog() {
+        if (btBlocker() != null || btState == BtState.OFF || btState == BtState.STOPPED
+                || btState == BtState.PERMISSION) probeBluetooth();
         LinearLayout content = Ui.col(this);
-        TextView chip = Ui.mono(this,
-                btProbeUncertain ? "开始键盘时注册 HID · 未开始前无法完全确认"
-                        : (btSupported ? "Bluetooth HID Device 可用" : "当前系统不提供 Bluetooth HID Device"),
-                11.5f, btSupported || btProbeUncertain ? Ui.GREEN : Ui.AMBER, true);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(content);
+        Dialog dialog = Ui.sheet(this, "蓝牙 HID 配对", sv);
+        updateBtSheet = () -> renderBtSheet(dialog, content);
+        dialog.setOnDismissListener(ignored -> updateBtSheet = null);
+        updateBtSheet.run();
+        dialog.show();
+    }
+
+    private void renderBtSheet(Dialog dialog, LinearLayout content) {
+        content.removeAllViews();
+        TextView chip = Ui.tv(this, btState.label, 13, btColor(), true);
         chip.setBackground(Ui.round(Ui.CARD_HI, 10, this));
         chip.setPadding(dp(12), dp(8), dp(12), dp(8));
         content.addView(chip);
 
-        addDialogHeading(content, "推荐流程", "Windows 免驱。先在键盘内注册 HID 服务，再让 Windows 搜索。");
-        addDialogStep(content, "01", "点下方“开始键盘”进入全屏键盘，让手机注册 HID。");
-        addDialogStep(content, "02", "键盘顶部 ⋯ →「配对」→「让手机可被发现」。");
-        addDialogStep(content, "03", "Windows 添加设备，选择 PCEK。");
-        addDialogStep(content, "04", "出现 HID Keyboard Device 后回到键盘等待连接。");
-
-        addDialogHeading(content, "状态", btDetail);
-        TextView warn = Ui.tv(this,
-                "若 Windows 之前配对过旧手机名/普通蓝牙设备，请先在 Windows 删除旧设备、手机取消旧配对，再按上面流程重配。",
-                11.5f, Ui.DIM, false);
-        warn.setLineSpacing(dp(3), 1f);
-        content.addView(warn, lp(-1, -2, 0, 8, 0, 0));
-
-        ScrollView sv = new ScrollView(this);
-        sv.addView(content);
-        sv.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(410)));
-
-        final Dialog d = Ui.sheet(this, "蓝牙 HID 配对", sv);
+        boolean canStart = btState == BtState.READY || btState == BtState.CHECKING
+                || btState == BtState.UNCONFIRMED;
+        if (canStart) {
+            addDialogHeading(content, "首次配对", "Windows 无需安装接收器。");
+            addDialogStep(content, "01", "点“开始键盘”，再点键盘顶部的 ⋯ →「配对」。");
+            addDialogStep(content, "02", "允许手机被发现，在 Windows 上添加蓝牙设备 PCEK。");
+            addDialogStep(content, "03", "键盘顶部变绿后即可输入。用完点 ⋯ →「停用键盘」。");
+            TextView note = Ui.tv(this, "停用只断开 PCEK，保留系统蓝牙和配对记录。", 11.5f, Ui.MUTED, false);
+            content.addView(note, lp(-1, -2, 0, 10, 0, 0));
+            TextView pair = Ui.sheetButton(this, "配对选项", false, () -> {
+                dialog.dismiss();
+                if (btBlocker() == null) showBtPairMenu();
+            });
+            content.addView(pair, lp(-1, -2, 0, 12, 0, 0));
+            TextView stop = Ui.sheetButton(this, "停用蓝牙键盘", false, () -> {
+                BluetoothTransport.stopKeyboard(this);
+                probeBluetooth();
+            });
+            stop.setTextColor(Ui.RED);
+            content.addView(stop, lp(-1, -2, 0, 8, 0, 0));
+        } else {
+            String hint;
+            switch (btState) {
+                case OFF: hint = "请先在系统设置中打开蓝牙，再回到这里使用蓝牙键盘。"; break;
+                case PERMISSION: hint = "请在应用权限中允许 PCEK 访问附近设备。"; break;
+                case STOPPED: hint = "PCEK 不会自动连接电脑。系统蓝牙和已配对设备保持不变。"; break;
+                default: hint = "可以改用局域网或 ADB 转发。";
+            }
+            TextView info = Ui.tv(this, hint, 13, Ui.MUTED, false);
+            content.addView(info, lp(-1, -2, 0, 14, 0, 2));
+        }
         LinearLayout actions = Ui.sheetActions(this);
-        actions.addView(Ui.sheetButton(this, "关闭", false, d::dismiss));
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
-        gap.leftMargin = dp(8);
-        actions.addView(Ui.sheetButton(this, "配对 / 被发现", false, () -> {
-            d.dismiss();
-            showBtPairMenu();
-        }), gap);
-        LinearLayout.LayoutParams gap2 = new LinearLayout.LayoutParams(-2, -2);
-        gap2.leftMargin = dp(8);
-        Runnable start = () -> {
-            d.dismiss();
-            // The HID profile proxy can be unavailable until the keyboard first
-            // registers it. Always let the keyboard attempt registration; it
-            // reports the real error if the ROM truly lacks HID device support.
-            launchKeyboard("bt");
-        };
-        actions.addView(Ui.sheetButton(this, "开始键盘", true, start), gap2);
+        actions.addView(Ui.sheetButton(this, "关闭", false, dialog::dismiss));
+        if (btState != BtState.NO_ADAPTER) {
+            String label = canStart ? "开始键盘" : btState == BtState.STOPPED ? "启用蓝牙键盘"
+                    : btState == BtState.PERMISSION ? "应用设置" : "蓝牙设置";
+            actions.addView(Ui.sheetButton(this, label, true, () -> {
+                if (btState == BtState.STOPPED) {
+                    prefs.setBtDisabled(false);
+                    probeBluetooth();
+                } else if (btState == BtState.OFF || btState == BtState.PERMISSION) {
+                    openBluetoothSettings();
+                } else {
+                    dialog.dismiss();
+                    launchKeyboard("bt");
+                }
+            }), lp(-2, -2, 8, 0, 0, 0));
+        }
         content.addView(actions);
-        d.show();
+    }
+
+    private void openBluetoothSettings() {
+        try {
+            Intent settings = btState == BtState.PERMISSION
+                    ? new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + getPackageName()))
+                    : new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+            startActivity(settings);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, "请在手机系统设置中检查蓝牙和附近设备权限", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showBtPairMenu() {
@@ -655,7 +701,11 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.BLUETOOTH_ADVERTISE}, 8);
             return;
         }
-        com.pckey.emergency.transport.BluetoothTransport.applyAdapterName(this);
+        if (btBlocker() != null) {
+            showBtDialog();
+            return;
+        }
+        BluetoothTransport.applyAdapterName(this);
         requestDiscoverableNow();
     }
 

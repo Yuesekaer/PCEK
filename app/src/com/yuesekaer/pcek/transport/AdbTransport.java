@@ -1,6 +1,6 @@
-package com.pckey.emergency.transport;
+package com.yuesekaer.pcek.transport;
 
-import com.pckey.emergency.core.Protocol;
+import com.yuesekaer.pcek.core.Protocol;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
@@ -123,13 +123,13 @@ public final class AdbTransport implements Transport {
             // Otherwise the handshake succeeds but every frame HMAC would be
             // computed with a different key ("HMAC 校验失败").
             sessionToken = token.isEmpty() ? got : token;
-            s.getOutputStream().write(("OK 2 " + com.pckey.emergency.core.Protocol.APP_VERSION +
+            s.getOutputStream().write(("OK 2 " + com.yuesekaer.pcek.core.Protocol.APP_VERSION +
                     " " + sessionToken + "\n").getBytes(StandardCharsets.UTF_8));
             s.getOutputStream().flush();
             s.setSoTimeout(0);
-            if (!com.pckey.emergency.core.Protocol.APP_VERSION.equals(remoteVersion) && cb != null) {
+            if (!com.yuesekaer.pcek.core.Protocol.APP_VERSION.equals(remoteVersion) && cb != null) {
                 cb.onVersionMismatch(remoteVersion,
-                        com.pckey.emergency.core.Protocol.APP_VERSION);
+                        com.yuesekaer.pcek.core.Protocol.APP_VERSION);
             }
             return true;
         } catch (Exception e) {

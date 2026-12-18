@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -64,6 +64,9 @@ public final class AppPrefs {
 
     public String btAddress() { return sp.getString("bt_addr", ""); }
     public void setBtAddress(String v) { sp.edit().putString("bt_addr", v).apply(); }
+
+    public boolean btDisabled() { return sp.getBoolean("bt_disabled", false); }
+    public void setBtDisabled(boolean v) { sp.edit().putBoolean("bt_disabled", v).apply(); }
 
     public boolean btPermissionAsked() { return sp.getBoolean("bt_perm_asked", false); }
     public void setBtPermissionAsked(boolean v) { sp.edit().putBoolean("bt_perm_asked", v).apply(); }

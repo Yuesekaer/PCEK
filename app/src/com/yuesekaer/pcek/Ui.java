@@ -1,4 +1,4 @@
-package com.pckey.emergency;
+package com.yuesekaer.pcek;
 
 import android.app.Dialog;
 import android.content.Context;
@@ -20,8 +20,8 @@ import android.widget.TextView;
 public final class Ui {
     private Ui() {}
 
-    public static final String VERSION = com.pckey.emergency.core.Protocol.APP_VERSION;
-    public static final int VERSION_CODE = com.pckey.emergency.core.Protocol.APP_VERSION_CODE;
+    public static final String VERSION = com.yuesekaer.pcek.core.Protocol.APP_VERSION;
+    public static final int VERSION_CODE = com.yuesekaer.pcek.core.Protocol.APP_VERSION_CODE;
     public static final int RADIUS_CARD = 24;
 
     public static TextView byLink(Context c) {

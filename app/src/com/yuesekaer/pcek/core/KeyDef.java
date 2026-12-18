@@ -1,4 +1,4 @@
-package com.pckey.emergency.core;
+package com.yuesekaer.pcek.core;
 
 /** One physical key on the on-screen keyboard. */
 public final class KeyDef {
