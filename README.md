@@ -42,8 +42,8 @@ PCEK 堂堂登场！
 
 | 下载文件 | 用途 |
 | --- | --- |
-| `PCEK-2.0.3.apk` | 在 Android 手机上安装。只用蓝牙时下载这个文件即可。 |
-| `PCEK-2.0.3-Windows.zip` | 局域网或 USB 连接使用。已包含 ADB，完整解压后运行 `PCEK.exe`。 |
+| `PCEK-2.0.4.apk` | 在 Android 手机上安装。只用蓝牙时下载这个文件即可。 |
+| `PCEK-2.0.4-Windows.zip` | 局域网或 USB 连接使用。已包含 ADB，完整解压后运行 `PCEK.exe`。 |
 
 **从 2.0.2 升级**　Android 版更换了包名，安装后会与旧版共存，设置需重新填写。使用局域网或 USB 时，请同步更新 Windows 接收器。
 

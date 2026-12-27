@@ -5,7 +5,7 @@ param([Parameter(Mandatory)][string]$PlatformTools)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tools = (Resolve-Path -LiteralPath $PlatformTools).Path
-$source = Get-Content -LiteralPath "$root\pc\EmergencyKeyReceiver\EmergencyKeyReceiver.cs" -Raw
+$source = Get-Content -LiteralPath "$root\pc\EmergencyKeyReceiver\AppInfo.cs" -Raw
 $version = [regex]::Match($source, 'public const string Version = "(\d+\.\d+\.\d+)";').Groups[1].Value
 if (!$version) { throw 'Cannot determine the receiver version.' }
 

@@ -24,7 +24,9 @@ $refs = foreach ($lib in 'mscorlib','System','System.Core','System.Drawing','Sys
     "-r:$file"
 }
 $flags = @('-target:winexe','-platform:anycpu','-langversion:7.3','-optimize+','-nostdlib+','-nologo','-deterministic+')
-$files = @("$src\EmergencyKeyReceiver.cs","$src\TrayMenu.cs")
+$files = Get-ChildItem -LiteralPath $src -Recurse -File -Filter '*.cs' |
+    Where-Object { $_.FullName.Substring($src.Length) -notmatch '[\\/](bin|obj)[\\/]' } |
+    Sort-Object FullName | Select-Object -ExpandProperty FullName
 & dotnet $csc @flags @refs "-out:$output" "-win32icon:$root\assets\app.ico" `
     "-win32manifest:$src\app.manifest" "-resource:$manual,PCEK.Help.PC.md" "-resource:$root\LICENSE,PCEK.LICENSE" @files
 if ($LASTEXITCODE) { throw 'Receiver compilation failed' }

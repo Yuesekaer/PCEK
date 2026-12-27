@@ -22,8 +22,8 @@ public final class Protocol {
     private Protocol() {}
 
     // The APK builder and UI share these values with both transport handshakes.
-    public static final String APP_VERSION = "2.0.3";
-    public static final int APP_VERSION_CODE = 24;
+    public static final String APP_VERSION = "2.0.4";
+    public static final int APP_VERSION_CODE = 25;
     public static final int VERSION = 1;
     public static final int TYPE_HELLO = 1;
     public static final int TYPE_HELLO_ACK = 2;
